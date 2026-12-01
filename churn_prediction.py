@@ -1,9 +1,5 @@
-
 import pandas as pd
-import numpy as np
-
 from sklearn.model_selection import train_test_split
-from sklearn.preprocessing import LabelEncoder
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import accuracy_score, classification_report, confusion_matrix
 
@@ -19,26 +15,22 @@ df["TotalCharges"] = pd.to_numeric(df["TotalCharges"], errors="coerce")
 # Handle missing values
 df.dropna(inplace=True)
 
-# Encode categorical columns
-label_encoders = {}
-
-for column in df.select_dtypes(include="object").columns:
-    if column != "Churn":
-        encoder = LabelEncoder()
-        df[column] = encoder.fit_transform(df[column])
-        label_encoders[column] = encoder
-
-# Encode target column
-df["Churn"] = df["Churn"].map({"Yes": 1, "No": 0})
+# Encode target column safely
+df["Churn"] = df["Churn"].str.strip().map({"Yes": 1, "No": 0})
 
 # Split features and target
 X = df.drop("Churn", axis=1)
 y = df["Churn"]
 
-# Split dataset into training and testing data
+# Split dataset into training and testing data BEFORE encoding to prevent data leakage
 X_train, X_test, y_train, y_test = train_test_split(
     X, y, test_size=0.2, random_state=42, stratify=y
 )
+
+# One-hot encode categorical features properly
+X_train = pd.get_dummies(X_train, drop_first=True)
+X_test = pd.get_dummies(X_test, drop_first=True)
+X_test = X_test.reindex(columns=X_train.columns, fill_value=0)
 
 # Train the machine learning model
 model = RandomForestClassifier(
